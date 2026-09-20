@@ -120,6 +120,7 @@ services:
   janitorr:
     image: ghcr.io/schaka/janitorr:jvm-amd64
     container_name: janitorr
+    user: "${JANITORR_UID}:${SHARED_GID}"
     environment:
       - PUID=${JANITORR_UID}
       - PGID=${SHARED_GID}
