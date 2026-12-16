@@ -3,16 +3,9 @@
 Setup to organize and manage media files with ease. Integrates the following tools:
 
 - [Jellyfin](https://jellyfin.org/) for media streaming.
-- [JellySeerr](https://seerr.dev/) for media request handling.
-- [Sonarr](https://sonarr.tv/) for TV show management.
-- [Radarr](https://radarr.video/) for movie management.
-- [Scryer](https://www.scryer.media/scryer) as a trial replacement for Sonarr, Radarr, Prowlarr and JellySeerr.
-- [Prowlarr](https://prowlarr.com/) for indexer management.
-- [Bazarr](https://www.bazarr.media/) for subtitle management.
+- [Scryer](https://www.scryer.media/scryer) for movie, TV show, request and indexer management.
 - [qBittorrent](https://www.qbittorrent.org/) for torrent downloading.
 - [SABnzbd](https://sabnzbd.org/) for usenet downloading.
-- [Janitorr](https://github.com/Schaka/janitorr) for media file organization and cleanup.
-- [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) for bypassing Cloudflare protection on indexers.
 
 ## Prerequisites
 
@@ -37,7 +30,7 @@ Setup to organize and manage media files with ease. Integrates the following too
 3. Create the necessary directories for persistent storage:
 
    ```bash
-   mkdir -p config/{jellyfin,sonarr,radarr,scryer,prowlarr,bazarr,jellyseerr,qbittorrent} data/media/{tv,movies,torrents,subtitles}
+   mkdir -p config/{jellyfin,scryer,sabnzbd,qbittorrent} data/downloads data/media/{tv,movies}
    ```
 
 4. Start the services using Docker Compose:
