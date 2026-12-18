@@ -44,9 +44,9 @@ type clients struct {
 }
 
 // A stack redeploy starts Scryer and Jellyfin together with discover, and
-// Jellyfin takes a few minutes before it answers.
+// Jellyfin can take about five minutes before it answers.
 const (
-	startupWait  = 5 * time.Minute
+	startupWait  = 10 * time.Minute
 	startupRetry = 15 * time.Second
 )
 
