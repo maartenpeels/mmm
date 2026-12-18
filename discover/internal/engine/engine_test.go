@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -387,5 +388,41 @@ func TestCollectionIsCreatedWhenMissing(t *testing.T) {
 	f.run()
 	if want := []string{"create Discover js50"}; !reflect.DeepEqual(f.media.changes, want) {
 		t.Errorf("collection changes %v, want %v", f.media.changes, want)
+	}
+}
+
+func TestAdoptsTaggedShowMissingFromState(t *testing.T) {
+	f := newFixture(t)
+	f.cfg.MaxAddsPerRun = 0
+	f.scryer.titles["orphan"] = &scryer.Title{ID: "orphan", Name: "Orphan", Tags: []string{"discover"},
+		ExternalIDs: []scryer.ExternalID{{Source: "tmdb", Value: "60"}},
+		Collections: []scryer.Collection{{CollectionType: "SEASON", CollectionIndex: "1", Episodes: []scryer.Episode{
+			{ID: "o1", EpisodeType: "STANDARD", EpisodeNumber: "1"},
+		}}}}
+
+	st := f.run()
+	e := st.Entries[60]
+	if e == nil || e.Status != state.Pool || e.ScryerID != "orphan" || !e.SetupDone {
+		t.Fatalf("entry %+v", e)
+	}
+	if !slices.Contains(f.scryer.changes, "monitor o1") || !slices.Contains(f.scryer.changes, "search orphan") {
+		t.Fatalf("changes %v", f.scryer.changes)
+	}
+}
+
+func TestUnwritableStateStopsBeforeChanges(t *testing.T) {
+	f := newFixture(t)
+	notADir := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(notADir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.cfg.StatePath = filepath.Join(notADir, "state.json")
+	e := New(f.cfg, f.scryer, f.media, f.meta, slog.New(slog.DiscardHandler))
+	e.Now = func() time.Time { return now }
+	if err := e.Run(context.Background()); err == nil {
+		t.Fatal("want an error")
+	}
+	if len(f.scryer.changes) > 0 {
+		t.Fatalf("changed Scryer anyway: %v", f.scryer.changes)
 	}
 }

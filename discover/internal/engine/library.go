@@ -40,7 +40,29 @@ func (r *run) loadLibrary() error {
 			r.inLibrary[id] = true
 		}
 	}
+	r.adoptUntracked(titles)
 	return nil
+}
+
+// adoptUntracked takes tagged titles the state doesn't know into the pool,
+// such as shows added by a run that couldn't save its state.
+func (r *run) adoptUntracked(titles []scryer.Title) {
+	known := map[string]bool{}
+	for _, e := range r.state.Entries {
+		known[e.ScryerID] = true
+	}
+	for _, t := range titles {
+		id := t.TMDBID()
+		if !t.HasTag(r.cfg.Tag) || known[t.ID] || id <= 0 || r.state.Entries[id] != nil {
+			continue
+		}
+		eps := r.cfg.Rules.Scope.EpisodeCount(func(n int) int { return len(t.SeasonEpisodes(n)) }, len(t.EpisodeIDs()))
+		e := &state.Entry{TMDBID: id, ScryerID: t.ID, Name: t.Name, AddedAt: r.now,
+			EstimateBytes: int64(eps) * r.cfg.AvgEpisodeBytes, Because: []string{"adopted"}}
+		e.Set(state.Pool, "tagged in Scryer but not in the state", r.now)
+		r.state.Entries[id] = e
+		r.log.Info("adopt untracked show", "show", t.Name)
+	}
 }
 
 func (r *run) loadWatchHistory() error {

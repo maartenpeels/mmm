@@ -70,6 +70,13 @@ func (e *Engine) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Changes in Scryer that can't be recorded would be lost, so prove the
+	// state can be written before making any.
+	if !e.cfg.DryRun {
+		if err := st.Save(e.cfg.StatePath); err != nil {
+			return err
+		}
+	}
 	r := &run{Engine: e, ctx: ctx, now: e.Now(), state: st}
 	if err := r.resolveProfiles(); err != nil {
 		return err
