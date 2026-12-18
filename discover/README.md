@@ -42,8 +42,10 @@ carry its tag.
 4. In the Portainer stack's environment variables, set `SCRYER_API_KEY`,
    `JELLYFIN_API_KEY`, `TMDB_API_KEY` and `DISCOVER_QUALITY_PROFILE`, plus
    `DISCOVER_RUN_ON_START=true` for a first look.
-5. Deploy. The container log starts with a check of every key and the
-   quality profiles, followed by a dry run listing what it would add.
+5. Deploy. The container log starts with a check of every key, the quality
+   profiles and the state folder, followed by a dry run listing what it
+   would add. If Docker created `config/discover`, it belongs to root and the
+   check reports it as not writable: give it to the stack's user.
 6. When the log looks right, set `DISCOVER_DRY_RUN=false` (and
    `DISCOVER_RUN_ON_START` back to `false`) and redeploy.
 

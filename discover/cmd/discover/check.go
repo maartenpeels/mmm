@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -75,11 +77,23 @@ func check(ctx context.Context, w io.Writer, cfg config.Config, c clients, write
 
 	report("tmdb api key", c.tmdb.Ping(ctx), "")
 
+	dir := filepath.Dir(cfg.StatePath)
+	report("state folder", writable(dir), dir)
+
 	fmt.Fprintf(w, "\nscope %s, budget %d GB, dry run %t\n", cfg.Rules.Scope, cfg.BudgetBytes/config.GiB, cfg.DryRun)
 	if failed {
 		return errors.New("check failed")
 	}
 	return nil
+}
+
+func writable(dir string) error {
+	f, err := os.CreateTemp(dir, ".discover-check-*")
+	if err != nil {
+		return fmt.Errorf("not writable by uid %d: %w", os.Getuid(), err)
+	}
+	f.Close()
+	return os.Remove(f.Name())
 }
 
 func profileExists(profiles map[string]string, name string) error {

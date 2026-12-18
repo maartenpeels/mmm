@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -40,6 +41,36 @@ type clients struct {
 	scryer   *scryer.Client
 	jellyfin *jellyfin.Client
 	tmdb     *tmdb.Client
+}
+
+// A stack redeploy starts Scryer and Jellyfin together with discover, and
+// Jellyfin takes a few minutes before it answers.
+const (
+	startupWait  = 5 * time.Minute
+	startupRetry = 15 * time.Second
+)
+
+// checkUntilReady repeats the check until it passes or wait runs out, and
+// prints only the last attempt.
+func checkUntilReady(ctx context.Context, w io.Writer, log *slog.Logger, cfg config.Config, c clients, wait, every time.Duration) error {
+	deadline := time.Now().Add(wait)
+	for logged := false; ; logged = true {
+		var out bytes.Buffer
+		err := check(ctx, &out, cfg, c, false)
+		if err == nil || !time.Now().Add(every).Before(deadline) {
+			io.Copy(w, &out)
+			return err
+		}
+		if !logged {
+			log.Info("startup check failed; retrying while services start", "for_up_to", wait)
+		}
+		select {
+		case <-ctx.Done():
+			io.Copy(w, &out)
+			return ctx.Err()
+		case <-time.After(every):
+		}
+	}
 }
 
 func run(args []string, stdout io.Writer) error {
@@ -82,7 +113,7 @@ func run(args []string, stdout io.Writer) error {
 		"budget_gb", cfg.BudgetBytes/config.GiB)
 	// Under Portainer the log is the only place to see a check, so run one
 	// at startup; keep going on failure rather than crash-looping.
-	if err := check(ctx, stdout, cfg, c, false); err != nil {
+	if err := checkUntilReady(ctx, stdout, log, cfg, c, startupWait, startupRetry); err != nil {
 		log.Error("startup check failed; fix the settings above and redeploy")
 	}
 	pass := func(ctx context.Context) {
