@@ -154,3 +154,10 @@ func mustJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+func TestSearchReportsBusy(t *testing.T) {
+	c, _ := server(t, `{"errors":[{"message":"validation: Another search is running. Wait for it to finish or cancel it before starting this search.","extensions":{"code":"VALIDATION_ERROR"}}]}`)
+	if err := c.Search(context.Background(), "t1"); !errors.Is(err, ErrSearchBusy) {
+		t.Fatalf("got %v", err)
+	}
+}

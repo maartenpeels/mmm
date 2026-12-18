@@ -57,10 +57,15 @@ type Engine struct {
 	log      *slog.Logger
 	// Now is the clock; tests replace it.
 	Now func() time.Time
+	// SearchRetry is the wait between attempts while another search runs.
+	SearchRetry time.Duration
 }
 
+// searchAttempts with the default SearchRetry waits up to five minutes.
+const searchAttempts = 15
+
 func New(cfg config.Config, s Scryer, m MediaServer, md Metadata, log *slog.Logger) *Engine {
-	return &Engine{cfg: cfg, scryer: s, media: m, metadata: md, log: log, Now: time.Now}
+	return &Engine{cfg: cfg, scryer: s, media: m, metadata: md, log: log, Now: time.Now, SearchRetry: 20 * time.Second}
 }
 
 // Run does one full pass. In dry-run mode it reads everything, logs every

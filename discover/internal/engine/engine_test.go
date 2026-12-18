@@ -32,6 +32,8 @@ type fakeScryer struct {
 	added   []scryer.NewSeries
 	changes []string
 	nextID  int
+	// busy is how many searches fail because another one is running.
+	busy int
 }
 
 func (f *fakeScryer) QualityProfiles(context.Context) (map[string]string, error) {
@@ -80,6 +82,10 @@ func (f *fakeScryer) RemoveTag(_ context.Context, id, tag string) error {
 	return nil
 }
 func (f *fakeScryer) Search(_ context.Context, id string) error {
+	if f.busy > 0 {
+		f.busy--
+		return scryer.ErrSearchBusy
+	}
 	f.changes = append(f.changes, "search "+id)
 	return nil
 }
@@ -186,6 +192,7 @@ func (f *fixture) run() *state.State {
 	f.t.Helper()
 	e := New(f.cfg, f.scryer, f.media, f.meta, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	e.Now = func() time.Time { return now }
+	e.SearchRetry = time.Millisecond
 	if err := e.Run(context.Background()); err != nil {
 		f.t.Fatal(err)
 	}
@@ -424,5 +431,26 @@ func TestUnwritableStateStopsBeforeChanges(t *testing.T) {
 	}
 	if len(f.scryer.changes) > 0 {
 		t.Fatalf("changed Scryer anyway: %v", f.scryer.changes)
+	}
+}
+
+func TestSearchWaitsWhileAnotherRuns(t *testing.T) {
+	f := newFixture(t)
+	f.scryer.busy = 2
+	st := f.run()
+
+	e := st.Entries[2]
+	if e == nil || !e.SetupDone || !slices.Contains(f.scryer.changes, "search new1") {
+		t.Fatalf("entry %+v, changes %v", e, f.scryer.changes)
+	}
+}
+
+func TestSearchGivesUpWhenStillBusy(t *testing.T) {
+	f := newFixture(t)
+	f.scryer.busy = searchAttempts
+	st := f.run()
+
+	if e := st.Entries[2]; e == nil || e.SetupDone {
+		t.Fatalf("entry %+v", e)
 	}
 }

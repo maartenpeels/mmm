@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/maartenpeels/mmm/discover/internal/pool"
 	"github.com/maartenpeels/mmm/discover/internal/scryer"
@@ -114,9 +116,23 @@ func (r *run) setup(e *state.Entry) error {
 			return err
 		}
 	}
-	err := r.act("search", func() error { return r.scryer.Search(r.ctx, e.ScryerID) }, "show", e.Name)
+	err := r.act("search", func() error { return r.search(e.ScryerID) }, "show", e.Name)
 	if err == nil {
 		e.SetupDone = true
 	}
 	return err
+}
+
+func (r *run) search(id string) error {
+	for attempt := 1; ; attempt++ {
+		err := r.scryer.Search(r.ctx, id)
+		if !errors.Is(err, scryer.ErrSearchBusy) || attempt == searchAttempts {
+			return err
+		}
+		select {
+		case <-r.ctx.Done():
+			return r.ctx.Err()
+		case <-time.After(r.SearchRetry):
+		}
+	}
 }

@@ -4,6 +4,7 @@ package scryer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -321,9 +322,18 @@ func (c *Client) RemoveTag(ctx context.Context, titleID, tag string) error {
 }
 
 // Search asks Scryer to look for releases of a title's wanted episodes now.
+// ErrSearchBusy means another search is running; Scryer runs one at a time.
+var ErrSearchBusy = errors.New("scryer: another search is running")
+
 func (c *Client) Search(ctx context.Context, titleID string) error {
 	const m = `mutation($input: TriggerAcquisitionSearchInput!) { triggerAcquisitionSearch(input: $input) { id } }`
-	return c.do(ctx, m, input(map[string]any{"titleId": titleID}), nil)
+	err := c.do(ctx, m, input(map[string]any{"titleId": titleID}), nil)
+	// Scryer reports this as a generic VALIDATION_ERROR, so only the message
+	// tells it apart.
+	if e := (*Error)(nil); errors.As(err, &e) && strings.Contains(strings.Join(e.Messages, " "), "Another search is running") {
+		return fmt.Errorf("%w: %v", ErrSearchBusy, err)
+	}
+	return err
 }
 
 // DeleteTitle removes a title and its files. Scryer requires the fingerprint
