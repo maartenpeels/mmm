@@ -76,5 +76,32 @@ services:
     networks:
       - main
 
+  discover:
+    build: ./discover
+    container_name: discover
+    user: ${DISCOVER_UID}:${SHARED_GID}
+    environment:
+      - TZ=${TZ}
+      - SCRYER_URL=http://scryer:8080
+      - SCRYER_API_KEY=${SCRYER_API_KEY}
+      - JELLYFIN_URL=http://jellyfin:8096
+      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY}
+      - TMDB_API_KEY=${TMDB_API_KEY}
+      - DISCOVER_QUALITY_PROFILE=${DISCOVER_QUALITY_PROFILE}
+      - DISCOVER_PROMOTE_QUALITY_PROFILE=${DISCOVER_PROMOTE_QUALITY_PROFILE:-}
+      - DISCOVER_BUDGET_GB=${DISCOVER_BUDGET_GB:-300}
+      - DISCOVER_SCOPE=${DISCOVER_SCOPE:-episodes:3}
+      - DISCOVER_RUN_AT=${DISCOVER_RUN_AT:-03:00}
+      - DISCOVER_RUN_ON_START=${DISCOVER_RUN_ON_START:-false}
+      - DRY_RUN=${DISCOVER_DRY_RUN:-true}
+    volumes:
+      - ${CONFIG_BASE}/discover:/config
+    depends_on:
+      - scryer
+      - jellyfin
+    restart: unless-stopped
+    networks:
+      - main
+
 networks:
   main:
